@@ -1,0 +1,7 @@
+{
+    "token": "a-long-random-string",
+    "id": "{{timenow}}",
+    "symbol": "EURUSD",
+    "side": "{{strategy.order.action}}",
+    "volume": "0.10"
+}
