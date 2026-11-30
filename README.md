@@ -1,33 +1,33 @@
-# TradingView → FiveSocket MT5 webhook
+# TradingView to MT5 webhook relay
 
-Turn a TradingView alert into a MetaTrader 5 market order through [FiveSocket](https://fivesocket.com)'s hosted REST API.
+Send a TradingView alert straight to a MetaTrader 5 market order over FiveSocket's hosted REST API (`https://fivesocket.com`).
 
-Works **without a Windows PC, VPS or open MT5 terminal**. FiveSocket runs the terminal; your alert hits n8n or a small Python relay, which calls `POST /v1/accounts/{accountId}/execution/orders`.
+You do not need a Windows PC, a forex VPS, or an open MT5 terminal. FiveSocket runs the terminal on our side. Your TradingView alert hits either the included n8n workflow or the small Python FastAPI relay, and that relay calls `POST /v1/accounts/{accountId}/execution/orders`.
 
 ## What is in this repo
 
 | Path | Purpose |
 | --- | --- |
-| [`n8n/tradingview-to-fivesocket.json`](n8n/tradingview-to-fivesocket.json) | Importable n8n workflow: Webhook → secret check → HTTP Request to FiveSocket |
+| [`n8n/tradingview-to-fivesocket.json`](n8n/tradingview-to-fivesocket.json) | Importable n8n workflow that receives the webhook, checks the shared secret, and sends the order to FiveSocket |
 | [`tradingview-alert.json`](tradingview-alert.json) | TradingView alert message template |
-| [`python/relay.py`](python/relay.py) | FastAPI relay that does the same job without n8n |
+| [`python/relay.py`](python/relay.py) | Small FastAPI relay that does the same job without n8n |
 
 ## Before you start
 
-1. Link an MT5 account in [FiveSocket](https://app.fivesocket.com) and copy its account ID.
+1. Link an MT5 account at [app.fivesocket.com](https://app.fivesocket.com) and copy its account ID. New linked accounts get 7 days of free usage with no card required.
 2. Create an API key with the `trading:execute` scope.
-3. Enable trading once with a symbol allowlist (`PUT /v1/accounts/{accountId}/execution`). See [TradingView alerts](https://docs.fivesocket.com/tradingview-alerts#policy).
-4. Use a **demo** account for the first test. An order on a live account is a real trade.
+3. Enable trading once on that account with a symbol allowlist and max volume caps (`PUT /v1/accounts/{accountId}/execution`). See [TradingView alerts](https://docs.fivesocket.com/tradingview-alerts#policy).
+4. Test on a demo account first. Any order sent to a live account executes a real trade.
 
 ## Option A: n8n
 
-1. Import [`n8n/tradingview-to-fivesocket.json`](n8n/tradingview-to-fivesocket.json).
-2. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer mt5_live_...`. Select it on **Place Market Order**.
-3. Open **Configure Alert Secret**: set `alertToken` to a long random string and `accountId` to your account ID.
-4. Activate the workflow and copy the Webhook production URL.
-5. In TradingView, create an alert with **Webhook URL** set to that URL and the message from [`tradingview-alert.json`](tradingview-alert.json) (replace the token and use your broker's exact symbol name).
+1. Import [`n8n/tradingview-to-fivesocket.json`](n8n/tradingview-to-fivesocket.json) into n8n.
+2. Add a Header Auth credential with name `Authorization` and value `Bearer mt5_live_...`, then attach it to the Place Market Order node.
+3. Open the Configure Alert Secret node and set `alertToken` to a long random string and `accountId` to your FiveSocket account ID.
+4. Activate the workflow and copy its production Webhook URL.
+5. In TradingView, create an alert pointing at that URL and paste the JSON from [`tradingview-alert.json`](tradingview-alert.json), replacing the token and symbol with your broker's exact symbol name.
 
-Sticky notes on the canvas cover setup. Full node settings: [docs.fivesocket.com/n8n](https://docs.fivesocket.com/n8n).
+Canvas notes cover every node field. Full settings live at [docs.fivesocket.com/n8n](https://docs.fivesocket.com/n8n).
 
 ## Option B: Python relay
 
@@ -39,7 +39,7 @@ export FIVESOCKET_ACCOUNT_ID="acc_..."
 uvicorn python.relay:app --host 0.0.0.0 --port 8080
 ```
 
-Point the TradingView webhook at `https://your-host/webhook` with the same JSON message. The relay checks the token, builds a 31-character `clientOrderId`, and posts the order with an `Idempotency-Key` so retries are safe.
+Point your TradingView alert webhook at `https://your-host/webhook` with the same JSON body. The relay checks the shared token, builds a 31-character `clientOrderId`, and sends an `Idempotency-Key` header so duplicate webhook deliveries do not open duplicate trades.
 
 ## Alert message
 
@@ -53,7 +53,7 @@ Point the TradingView webhook at `https://your-host/webhook` with the same JSON 
 }
 ```
 
-Type the symbol yourself. A TradingView ticker is often not the name your MT5 broker uses.
+Type your broker's exact symbol name into the alert. TradingView tickers often omit suffixes like `.raw` or `m` that MT5 brokers require.
 
 ## Order body FiveSocket expects
 
@@ -67,16 +67,19 @@ Type the symbol yourself. A TradingView ticker is often not the name your MT5 br
 }
 ```
 
-- `clientOrderId` is 1–31 characters: letters, digits, `.`, `_`, `:` and `-`.
-- Volume and prices are decimal strings.
-- A `202` with `outcome: "commit_unknown"` means poll `GET /v1/accounts/{accountId}/execution/commands/{commandId}` and do **not** send a new order.
+- `clientOrderId` must be 1 to 31 characters using letters, digits, `.`, `_`, `:`, or `-`.
+- Pass `volume` and prices as decimal strings so floating-point rounding never changes lot size.
+- If FiveSocket returns HTTP 202 with `outcome: "commit_unknown"`, poll `GET /v1/accounts/{accountId}/execution/commands/{commandId}` until the broker confirms the final state. Do not fire a second order.
+- If your account has an FTMO, FundedNext, or The5ers prop-firm program configured in FiveSocket, orders that would breach daily loss or max drawdown rules are refused before reaching the broker.
 
-## Links
+## Related repos and links
 
-- Overview: [fivesocket.com/n8n-to-mt5](https://fivesocket.com/n8n-to-mt5)
-- Docs: [docs.fivesocket.com](https://docs.fivesocket.com) · [TradingView](https://docs.fivesocket.com/tradingview-alerts) · [n8n](https://docs.fivesocket.com/n8n) · [Python](https://docs.fivesocket.com/python)
-- API reference: [docs.fivesocket.com](https://docs.fivesocket.com) (OpenAPI)
+- Python client (Mac and Linux, no dependencies): [fivesocket/fivesocket-python](https://github.com/fivesocket/fivesocket-python)
+- Hosted MT5 MCP server (Claude, ChatGPT, Cursor): [fivesocket/mt5-mcp-server](https://github.com/fivesocket/mt5-mcp-server)
+- Free prop drawdown, lot size, and VPS calculators: [fivesocket.com/tools](https://fivesocket.com/tools)
+- Guide: [fivesocket.com/n8n-to-mt5](https://fivesocket.com/n8n-to-mt5)
+- Docs and OpenAPI reference: [docs.fivesocket.com](https://docs.fivesocket.com)
 
-## Licence
+## License
 
 MIT. See [LICENSE](LICENSE).
