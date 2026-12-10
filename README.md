@@ -1,6 +1,6 @@
 # TradingView to MT5 webhook relay
 
-Send a TradingView alert straight to a MetaTrader 5 market order over FiveSocket's hosted REST API (`https://fivesocket.com`).
+Send a TradingView alert straight to a MetaTrader 5 market order over the [FiveSocket MetaTrader 5 REST API](https://fivesocket.com/mt5-rest-api). Full step-by-step setup: [TradingView & n8n to MT5 guide](https://fivesocket.com/n8n-to-mt5).
 
 You do not need a Windows PC, a forex VPS, or an open MT5 terminal. FiveSocket runs the terminal on our side. Your TradingView alert hits either the included n8n workflow or the small Python FastAPI relay, and that relay calls `POST /v1/accounts/{accountId}/execution/orders`.
 
