@@ -14,7 +14,7 @@ You do not need a Windows PC, a forex VPS, or an open MT5 terminal. FiveSocket r
 
 ## Before you start
 
-1. Link an MT5 account at [app.fivesocket.com](https://app.fivesocket.com) and copy its account ID. New linked accounts get 7 days of free usage with no card required.
+1. Link an MT5 account at [app.fivesocket.com](https://app.fivesocket.com) and copy its account ID. Eligible workspaces can use one linked account free for 7 days or 100 calls, whichever comes first. No card is required. Paid plans charge upfront.
 2. Create an API key with the `trading:execute` scope.
 3. Enable trading once on that account with a symbol allowlist and max volume caps (`PUT /v1/accounts/{accountId}/execution`). See [TradingView alerts](https://docs.fivesocket.com/tradingview-alerts#policy).
 4. Test on a demo account first. Any order sent to a live account executes a real trade.
